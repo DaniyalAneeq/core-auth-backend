@@ -1,0 +1,155 @@
+# name: Core Auth CI
+
+# on:
+#   push:
+#     branches:
+#       - main
+#       - dev
+#   pull_request:
+#     branches:
+#       - main
+#       - dev
+
+# jobs:
+#   test:
+#     runs-on: ubuntu-latest
+
+#     services:
+#       postgres:
+#         image: postgres:16
+#         env:
+#           POSTGRES_USER: postgres
+#           POSTGRES_PASSWORD: postgres
+#           POSTGRES_DB: core_auth_test
+#         ports:
+#           - 5432:5432
+#         options: >-
+#           --health-cmd "pg_isready -U postgres -d core_auth_test"
+#           --health-interval 10s
+#           --health-timeout 5s
+#           --health-retries 5
+
+#       redis:
+#         image: redis:7
+#         ports:
+#           - 6379:6379
+#         options: >-
+#           --health-cmd "redis-cli ping"
+#           --health-interval 10s
+#           --health-timeout 5s
+#           --health-retries 5
+
+#     env:
+#       DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/core_auth_test
+#       REDIS_URL: redis://127.0.0.1:6379/0
+#       ACCESS_TOKEN_SECRET_KEY: ci-access-secret-key
+#       REFRESH_TOKEN_SECRET_KEY: ci-refresh-secret-key
+#       JWT_ALGORITHM: HS256
+#       ACCESS_TOKEN_EXPIRE_MINUTES: 15
+#       REFRESH_TOKEN_EXPIRE_DAYS: 7
+#       ENVIRONMENT: test
+
+#     steps:
+#       - name: Checkout
+#         uses: actions/checkout@v4
+
+#       - name: Set up Python
+#         uses: actions/setup-python@v5
+#         with:
+#           python-version: "3.12"
+
+#       - name: Install uv
+#         uses: astral-sh/setup-uv@v5
+
+#       - name: Install dependencies
+#         run: |
+#           uv sync --all-extras --dev
+#           uv pip install -r requirements.txt
+
+#       - name: Lint
+#         run: uv run ruff check app tests
+
+#       - name: Security scan
+#         run: uv run bandit -r app
+
+#       - name: Test
+#         run: uv run pytest -v
+
+name: Core Auth CI
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+  pull_request:
+    branches:
+      - main
+      - dev
+
+jobs:
+  quality-gate:
+    name: Lint, Security Scan, and Async Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: core_auth_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d core_auth_test"
+          --health-interval=2s
+          --health-timeout=2s
+          --health-retries=5
+
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=2s
+          --health-timeout=2s
+          --health-retries=5
+
+    env:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/core_auth_test
+      REDIS_URL: redis://127.0.0.1:6379/0
+      ACCESS_TOKEN_SECRET_KEY: ci-access-secret-key
+      REFRESH_TOKEN_SECRET_KEY: ci-refresh-secret-key
+      JWT_ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: "15"
+      REFRESH_TOKEN_EXPIRE_DAYS: "7"
+      ENVIRONMENT: test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install dependencies
+        run: |
+          uv sync --all-extras --dev || true
+          uv pip install -r requirements.txt
+          uv pip install ruff bandit pytest pytest-asyncio httpx asgi-lifespan
+
+      - name: Linter Engine
+        run: uv run ruff check app tests
+
+      - name: Static Security Audits
+        run: uv run bandit -r app
+
+      - name: Asynchronous Suites
+        run: uv run pytest -v

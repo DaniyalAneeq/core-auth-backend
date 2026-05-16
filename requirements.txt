@@ -1,0 +1,14 @@
+fastapi[standard]
+pydantic-settings
+SQLAlchemy
+asyncpg
+passlib[bcrypt]
+bcrypt<4.1
+python-jose[cryptography]
+redis
+pytest
+pytest-asyncio
+httpx
+asgi-lifespan
+ruff
+bandit
